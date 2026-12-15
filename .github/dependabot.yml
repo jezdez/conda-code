@@ -14,6 +14,12 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # eslint and @eslint/js release together and require each other's
+      # major version. A dependency joins the first group it matches.
+      eslint:
+        patterns:
+          - eslint
+          - '@eslint/*'
       npm:
         patterns:
           - '*'
@@ -28,3 +34,13 @@ updates:
       - dependency-name: '@types/node'
         update-types:
           - version-update:semver-major
+      # Version 5 and later are ESM-only and need Node.js 24.10, but the
+      # extension compiles to CommonJS and supports Node.js 22.
+      - dependency-name: '@renovatebot/pep440'
+        versions:
+          - '>=5'
+      # typescript-eslint supports TypeScript below 6.1. Remove this once a
+      # typescript-eslint release accepts newer versions.
+      - dependency-name: typescript
+        versions:
+          - '>=6.1'
