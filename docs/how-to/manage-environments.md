@@ -42,7 +42,10 @@ Conda Code removes:
 Conda Code routes removal through the prefix's owning conda installation. It
 refuses to remove the base environment, another conda installation, a prefix
 that it cannot identify as named or `<project>/.conda`, a prefix without a usable
-owner executable, or a prefix without valid `conda-meta` data.
+owner executable, or a prefix without valid `conda-meta` data. It also refuses to
+remove a prefix whose `envs` directory contains other conda environments, such as
+workspace environments in `<project>/.conda/envs`, because conda would delete
+them with it.
 
 ## Manage packages
 

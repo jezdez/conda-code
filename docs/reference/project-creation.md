@@ -57,6 +57,13 @@ Interactive project creation also offers:
 
 The project `.conda` prefix is never selected by Quick Create.
 
+When `<project>/.conda` is already a conda environment, Conda Code does not
+create a workspace in that project: the workspace's default `.conda/envs`
+directory would be inside that environment. Interactive creation leaves out the
+workspace choice, and Quick Create without a project input fails. The Python
+Environments extension's own quick-create also makes `<project>/.conda` an
+environment.
+
 ## Naming
 
 The selected file action and Quick Create derive a named environment from the

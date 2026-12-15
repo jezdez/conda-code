@@ -46,6 +46,7 @@ import {
   condaExecEnvironmentRoots,
   condaGlobalEnvironmentRoots,
   condaPrefixCandidates,
+  hasCondaMetadata,
   inspectCondaPrefix,
   isCondaExecPrefix,
   isCondaGlobalPrefix,
@@ -53,6 +54,7 @@ import {
   isPathWithin,
   isRemovableCondaPrefix,
   isRemovableManagedProjectPrefix,
+  nestedCondaPrefixes,
   pythonExecutablePath,
   type CondaPrefixMetadata,
 } from './prefixes';
@@ -401,13 +403,17 @@ export class CondaEnvironmentManager
     }
 
     const definitionFiles = await this.findProjectDefinitionFiles(projectUri);
-    const canCreateWorkspace = await this.canCreateWorkspace(projectUri);
-    if (options.quickCreate === true && definitionFiles.length === 0 && !canCreateWorkspace) {
-      throw new Error(`Conda Code does not create a workspace in ${projectUri.fsPath}`);
+    const workspaceBlocker = await this.workspaceCreationBlocker(projectUri);
+    if (
+      options.quickCreate === true &&
+      definitionFiles.length === 0 &&
+      workspaceBlocker !== undefined
+    ) {
+      throw new Error(workspaceBlocker);
     }
     const choice = await this.selectCreateChoice(
       options.quickCreate,
-      canCreateWorkspace,
+      workspaceBlocker === undefined,
       projectUri,
       definitionFiles,
     );
@@ -486,6 +492,13 @@ export class CondaEnvironmentManager
     );
     if (metadata?.kind === 'base') {
       throw new Error('The base conda environment cannot be removed');
+    }
+    const nested = await nestedCondaPrefixes(current.environmentPath.fsPath);
+    if (nested.length > 0) {
+      throw new Error(
+        `Conda Code does not remove ${current.environmentPath.fsPath} because it contains ` +
+          `other conda environments, which would be deleted with it: ${nested.join(', ')}`,
+      );
     }
     if (!(await this.isRegularEnvironmentRemovable(current))) {
       throw new Error(
@@ -1853,9 +1866,24 @@ export class CondaEnvironmentManager
     return this.getEnvironmentForPrefix(created.environmentPath.fsPath) ?? created;
   }
 
-  private async canCreateWorkspace(projectUri: Uri): Promise<boolean> {
+  /**
+   * Explain why Conda Code should not create a workspace in a project, if it
+   * should not.
+   *
+   * A project `.conda` prefix, such as the one Project prefix or the Python
+   * Environments quick-create makes, would contain the workspace's default
+   * `.conda/envs` directory, and removing the prefix would delete them.
+   */
+  private async workspaceCreationBlocker(projectUri: Uri): Promise<string | undefined> {
+    const projectPrefix = path.join(projectUri.fsPath, '.conda');
+    if (await hasCondaMetadata(projectPrefix)) {
+      return (
+        `Conda Code does not create a workspace in ${projectUri.fsPath} because ` +
+        `${projectPrefix} is a conda environment that would contain the workspace environments`
+      );
+    }
     if (this.options.shouldHandleManifest === undefined) {
-      return true;
+      return undefined;
     }
     for (const name of ['pixi.toml', 'pyproject.toml']) {
       const manifest = Uri.file(path.join(projectUri.fsPath, name));
@@ -1863,10 +1891,10 @@ export class CondaEnvironmentManager
         (await pathExists(manifest.fsPath)) &&
         !(await this.options.shouldHandleManifest(manifest))
       ) {
-        return false;
+        return `Conda Code does not create a workspace in ${projectUri.fsPath}`;
       }
     }
-    return true;
+    return undefined;
   }
 
   private async createWorkspace(

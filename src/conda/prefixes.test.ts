@@ -20,6 +20,7 @@ import {
   isPixiEnvironmentPrefix,
   isRemovableCondaPrefix,
   isRemovableManagedProjectPrefix,
+  nestedCondaPrefixes,
   pythonExecutablePath,
 } from './prefixes';
 import { normalizeEnvironmentPath } from './workspaceRouting';
@@ -74,6 +75,27 @@ test('inspectCondaPrefix honors the Python record platform', async (t) => {
   const metadata = await inspectCondaPrefix(prefix, info(root, path.join(root, 'envs')));
   assert.equal(metadata?.pythonPath, path.join(prefix, 'python.exe'));
   assert.equal(metadata?.pythonExists, true);
+});
+
+test('nestedCondaPrefixes lists conda prefixes in the envs directory', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'conda-code-nested-prefixes-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const prefix = path.join(root, 'project', '.conda');
+  const envsDir = path.join(prefix, 'envs');
+  await mkdir(path.join(prefix, 'conda-meta'), { recursive: true });
+  assert.deepEqual(await nestedCondaPrefixes(prefix), []);
+
+  await Promise.all([
+    mkdir(path.join(envsDir, 'test', 'conda-meta'), { recursive: true }),
+    mkdir(path.join(envsDir, 'default', 'conda-meta'), { recursive: true }),
+    mkdir(path.join(envsDir, 'unrelated'), { recursive: true }),
+  ]);
+  await writeFile(path.join(envsDir, 'notes.txt'), '');
+
+  assert.deepEqual(await nestedCondaPrefixes(prefix), [
+    path.join(envsDir, 'default'),
+    path.join(envsDir, 'test'),
+  ]);
 });
 
 test('inspectCondaPrefix retains environments without Python', async (t) => {

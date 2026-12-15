@@ -147,6 +147,37 @@ export async function isRemovableManagedProjectPrefix(
   );
 }
 
+export async function hasCondaMetadata(prefix: string): Promise<boolean> {
+  try {
+    return (await stat(path.join(prefix, 'conda-meta'))).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Return the conda prefixes in the `envs` directory below a prefix.
+ *
+ * conda-workspaces installs workspace environments in `.conda/envs` by default,
+ * so a project `.conda` prefix can contain them, and removing it deletes them.
+ */
+export async function nestedCondaPrefixes(prefix: string): Promise<string[]> {
+  const envsDirectory = path.join(prefix, 'envs');
+  let names: string[];
+  try {
+    names = await readdir(envsDirectory);
+  } catch {
+    return [];
+  }
+  const candidates = await Promise.all(
+    names.sort().map(async (name) => {
+      const candidate = path.join(envsDirectory, name);
+      return (await hasCondaMetadata(candidate)) ? candidate : undefined;
+    }),
+  );
+  return candidates.filter((candidate): candidate is string => candidate !== undefined);
+}
+
 export async function isRemovableCondaPrefix(
   prefix: string,
   trustedParent?: string,

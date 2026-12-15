@@ -113,6 +113,7 @@ const __state = {
   inputResponse: undefined,
   inputs: [],
   progress: [],
+  quickPicks: [],
   warnings: [],
   warningResponse: null,
   diagnosticCollections: [],
@@ -153,7 +154,10 @@ const window = {
     __state.inputs.push(options);
     return __state.inputResponse;
   },
-  showQuickPick: async () => undefined,
+  showQuickPick: async (items) => {
+    __state.quickPicks.push(items);
+    return undefined;
+  },
   showWarningMessage: async (message, options, item) => {
     __state.warnings.push({ message, options, item });
     return __state.warningResponse === null ? item : __state.warningResponse;
@@ -220,6 +224,7 @@ interface VscodeStub {
       readonly validateInput?: (value: string) => string | undefined;
     }[];
     progress: { readonly location: number; readonly title: string }[];
+    quickPicks: (readonly { readonly label: string }[])[];
     warnings: {
       readonly message: string;
       readonly options: { readonly modal: boolean };
@@ -2691,6 +2696,103 @@ test('quick create rejects multiple project environment inputs', async (t) => {
   );
   assert.equal(createCalls, 0);
 });
+
+test('workspace creation is unavailable when the project .conda is an environment', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'conda-code-nested-workspace-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const projectPath = path.join(root, 'project');
+  await mkdir(path.join(projectPath, '.conda', 'conda-meta'), { recursive: true });
+
+  const { vscode, environmentManager, CondaSelectionState } = modules();
+  const project = vscode.Uri.file(projectPath);
+  vscode.__state.files = [];
+  vscode.__state.folders = [{ uri: project }];
+  vscode.__state.quickPicks.length = 0;
+  let quickstartCalls = 0;
+  const workspaces = {
+    quickstart: async () => {
+      quickstartCalls += 1;
+      throw new Error('workspace creation should not run');
+    },
+  } as unknown as CondaWorkspacesClient;
+  const manager = new environmentManager.CondaEnvironmentManager(
+    pythonApi([project]),
+    { getInfo: async () => condaInfo(path.join(root, 'base')) } as unknown as CondaClient,
+    workspaces,
+    new CondaSelectionState(memory()),
+    'jezdez.conda-code:conda',
+  );
+  t.after(() => manager.dispose());
+
+  await assert.rejects(
+    manager.create(project, { quickCreate: true }),
+    /\.conda is a conda environment that would contain the workspace environments/,
+  );
+  assert.equal(await manager.create(project), undefined);
+  assert.deepEqual(
+    vscode.__state.quickPicks.map((items) => items.map((item) => item.label)),
+    [['Project prefix', 'Named environment']],
+  );
+  assert.equal(quickstartCalls, 0);
+});
+
+for (const nested of [false, true]) {
+  test(`remove ${nested ? 'refuses' : 'routes'} a project prefix ${nested ? 'with' : 'without'} nested environments`, async (t) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'conda-code-nested-removal-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const installation = path.join(root, 'installation');
+    const executable = await createCondaInstallation(installation);
+    const projectPath = path.join(root, 'project');
+    const prefix = path.join(projectPath, '.conda');
+    const workspacePrefix = path.join(prefix, 'envs', 'default');
+    await mkdir(path.join(prefix, 'conda-meta'), { recursive: true });
+    await writeFile(
+      path.join(prefix, 'conda-meta', 'history'),
+      `==> 2026-12-15 00:00:00 <==\n# cmd: ${executable} create --prefix ${prefix}\n`,
+    );
+    if (nested) {
+      await mkdir(path.join(workspacePrefix, 'conda-meta'), { recursive: true });
+    }
+
+    const { vscode, environmentManager, CondaSelectionState } = modules();
+    const project = vscode.Uri.file(projectPath);
+    vscode.__state.files = [];
+    vscode.__state.folders = [{ uri: project }];
+    const removals: string[] = [];
+    const conda = {
+      getInfo: async () => condaInfo(installation, [prefix], path.join(installation, 'envs')),
+      forExecutable: () => ({
+        removeEnvironment: async (removed: string) => {
+          removals.push(removed);
+        },
+      }),
+    } as unknown as CondaClient;
+    const manager = new environmentManager.CondaEnvironmentManager(
+      pythonApi([project]),
+      conda,
+      {} as CondaWorkspacesClient,
+      new CondaSelectionState(memory()),
+      'jezdez.conda-code:conda',
+    );
+    t.after(() => manager.dispose());
+
+    const environment = (await manager.getEnvironments('all')).find(
+      (candidate: PythonEnvironment) => candidate.environmentPath.fsPath === prefix,
+    );
+    assert.ok(environment);
+    if (!nested) {
+      await manager.remove(environment);
+      assert.deepEqual(removals, [prefix]);
+      return;
+    }
+    await assert.rejects(manager.remove(environment), (error: Error) => {
+      assert.match(error.message, /contains other conda environments/);
+      assert.ok(error.message.endsWith(workspacePrefix));
+      return true;
+    });
+    assert.deepEqual(removals, []);
+  });
+}
 
 test('workspace creation reuses snapshot declarations and targets the environment', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'conda-code-workspace-create-'));
