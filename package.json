@@ -178,7 +178,7 @@
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.8",
     "@types/vscode": "1.118.0",
-    "@vscode/vsce": "3.9.2",
+    "@vscode/vsce": "4.1.1",
     "eslint": "10.17.0",
     "prettier": "3.10.2",
     "typescript": "5.9.3",
