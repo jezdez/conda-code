@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.10.1
+
+- Package the extension with vsce 4.1
+- Update development dependencies, including ESLint 10, and apply npm security
+  fixes to build and test tooling. The published extension's runtime
+  dependencies are unchanged
+
 ## 0.10.0
 
 - Leave out workspace creation, and fail Quick Create without a project input,

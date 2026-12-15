@@ -6,7 +6,7 @@ immutable GitHub Release through a tag-gated GitHub Actions workflow.
 ## Publish a release
 
 1. Update `package.json` and `package-lock.json` to the new version.
-2. Add the exact heading `## 0.10.0` to `CHANGELOG.md` for this release. The workflow
+2. Add the exact heading `## 0.10.1` to `CHANGELOG.md` for this release. The workflow
    extracts that section as the release notes.
 3. Run `npm run test:coverage`, `npm run lint`, `npm run typecheck`,
    `npm run format:check`, `npm run docs`, and `npm run vsix`.
@@ -19,7 +19,7 @@ immutable GitHub Release through a tag-gated GitHub Actions workflow.
    matches `package.json`:
 
    ```console
-   RELEASE_VERSION=0.10.0
+   RELEASE_VERSION=0.10.1
    git tag -s "${RELEASE_VERSION}" -m "Conda Code ${RELEASE_VERSION}"
    git push origin "${RELEASE_VERSION}"
    ```
