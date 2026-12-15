@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.10.0
+
+- Leave out workspace creation, and fail Quick Create without a project input,
+  when the project `.conda` is already a conda environment. The workspace's
+  default `.conda/envs` directory would be inside that environment
+- Refuse to remove a prefix whose `envs` directory contains other conda
+  environments, such as workspace environments below a project `.conda` prefix,
+  because conda would delete them with it
+
 ## 0.9.0
 
 - Use the public Python Environments 1.4 API for package metadata watch targets,
