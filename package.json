@@ -175,11 +175,11 @@
     "@vscode/python-environments": "1.4.0"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
+    "@eslint/js": "10.0.1",
     "@types/node": "22.20.8",
     "@types/vscode": "1.118.0",
     "@vscode/vsce": "4.1.1",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "prettier": "3.10.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0"

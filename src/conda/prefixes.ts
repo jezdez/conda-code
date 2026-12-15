@@ -460,7 +460,7 @@ export async function inspectCondaPrefix(
 
   const python = await pythonFromPrefix(resolved);
   const pythonPath = pythonExecutablePath(resolved, python?.subdir ?? info.platform);
-  let pythonExists = false;
+  let pythonExists: boolean;
   try {
     pythonExists = (await stat(pythonPath)).isFile();
   } catch {

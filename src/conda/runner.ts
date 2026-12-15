@@ -78,11 +78,13 @@ export class SpawnCommandRunner implements CommandRunner {
       const commandError = asExecFileError(error);
 
       if (options.signal?.aborted || commandError?.name === 'AbortError') {
-        throw new Error(`Command was cancelled: ${executable}`);
+        throw new Error(`Command was cancelled: ${executable}`, { cause: error });
       }
       if (commandError?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
         const stream = commandError.message.startsWith('stderr') ? 'stderr' : 'stdout';
-        throw new Error(`${executable} exceeded the ${stream} limit of ${maxOutputBytes} bytes`);
+        throw new Error(`${executable} exceeded the ${stream} limit of ${maxOutputBytes} bytes`, {
+          cause: error,
+        });
       }
       if (typeof commandError?.code === 'number') {
         return {
@@ -94,7 +96,7 @@ export class SpawnCommandRunner implements CommandRunner {
       if (commandError?.code === null || commandError?.signal != null) {
         const signal = commandError.signal ?? null;
         const detail = signal === null ? 'without an exit code' : `by ${signal}`;
-        throw new Error(`Command ${executable} terminated ${detail}`);
+        throw new Error(`Command ${executable} terminated ${detail}`, { cause: error });
       }
 
       throw new Error(`Unable to start command: ${executable}`, { cause: error });
