@@ -183,5 +183,10 @@
     "prettier": "3.10.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
