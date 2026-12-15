@@ -26,6 +26,11 @@ updates:
         update-types:
           - minor
           - patch
+      # Without this group, each vulnerable package gets its own security PR.
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'
     ignore:
       # vsce refuses to package when @types/vscode is newer than engines.vscode,
       # so raise both together when the minimum VS Code version changes.
