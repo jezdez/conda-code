@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - '*'
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # vsce refuses to package when @types/vscode is newer than engines.vscode,
+      # so raise both together when the minimum VS Code version changes.
+      - dependency-name: '@types/vscode'
+      # Keep the Node.js types on the major version in engines.node and .nvmrc.
+      - dependency-name: '@types/node'
+        update-types:
+          - version-update:semver-major
